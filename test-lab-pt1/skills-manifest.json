@@ -8,6 +8,16 @@
       "eval_status": "validated",
       "last_evaluated_sha": "3beffcc50119dd1b",
       "open_finding": null
+    },
+    "agent-config": {
+      "mode": "artifact",
+      "mode_inferred": true,
+      "mode_inference_reason": "produce due file (master-profile.yaml, search-profile.yaml) su Google Drive e chiama tool/connettori (tool_search, scrittura Drive) durante un flusso conversazionale multi-turno — non solo testo.",
+      "skill_path": "skills/agent-config",
+      "eval_set": "evals/agent-config.json",
+      "eval_status": "draft",
+      "last_evaluated_sha": null,
+      "open_finding": "eval-set abbozzato in struttura (routine 1, parte 1): artifact-mode non eseguibile finché non esiste l'harness utente-simulato (parte 2). mode inferita da confermare — vedi domande aperte nella PR."
     }
   }
 }
