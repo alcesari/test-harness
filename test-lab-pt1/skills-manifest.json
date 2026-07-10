@@ -1,0 +1,13 @@
+{
+  "_note": "Fonte di verità per le routine. mode=text|artifact (interruttore letto a monte da routine 1 e 2). eval_status: draft|validated (validated = eval-set approvato/mergiato su main).",
+  "skills": {
+    "job-alert-config": {
+      "mode": "text",
+      "skill_path": "skills/job-alert-config",
+      "eval_set": "evals/job-alert-config.json",
+      "eval_status": "validated",
+      "last_evaluated_sha": "3beffcc50119dd1b",
+      "open_finding": null
+    }
+  }
+}

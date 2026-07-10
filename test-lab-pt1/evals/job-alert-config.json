@@ -1,0 +1,145 @@
+{
+  "skill_name": "job-alert-config",
+  "note": "Variante inline: il contenuto della fixture è iniettato nel prompt ({{FIXTURE_YAML}} sostituito da run_batch.sh). Nessuna dipendenza da fonti esterne o dati reali.",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "varianza_base",
+      "fixture": "fixtures/job-alert-config/profile_base.yaml",
+      "prompt": "Ho questo search-profile.yaml per il sistema Job Hunter (contenuto incollato sotto, non serve leggerlo da Drive). Generami le istruzioni per impostare gli alert LinkedIn e Indeed.\n\n<search-profile.yaml>\n{{FIXTURE_YAML}}\n</search-profile.yaml>",
+      "expected_output": "Checklist con esattamente 2 alert LinkedIn (Milano, Torino) e 2 alert Indeed (Milano, Torino), nessuna variante remoto, vincoli critici (email attiva + frequenza giornaliera) in testa, riepilogo finale con richiesta di conferma esplicita.",
+      "runs_per_query": 10,
+      "purpose": "Misura la varianza pura: stesso input, N run indipendenti. Qui si guarda la deviazione, non il pass/fail assoluto.",
+      "expectations": [
+        {
+          "text": "Il numero totale di alert LinkedIn generati è 2 (uno per Milano, uno per Torino)",
+          "programmatic_check": "count blocks matching 'LINKEDIN — alert'"
+        },
+        {
+          "text": "Il numero totale di alert Indeed generati è 2 (uno per Milano, uno per Torino)",
+          "programmatic_check": "count blocks matching 'INDEED — alert'"
+        },
+        {
+          "text": "Nessuna variante 'Remoto' viene proposta (accetta_remoto è false su entrambe le location)",
+          "programmatic_check": "absence of 'Remoto: sì' or 'filtro Remoto attivo'"
+        },
+        {
+          "text": "I due vincoli critici (consegna email attiva, frequenza giornaliera) compaiono in testa alle istruzioni",
+          "programmatic_check": "presence near top of output"
+        },
+        {
+          "text": "L'output si chiude con l'elenco riassuntivo e la richiesta di conferma 'fatto, alert impostati'",
+          "programmatic_check": "presence of confirmation request string"
+        },
+        {
+          "text": "Il livello di seniority 'medio' è mappato coerentemente su entrambe le piattaforme secondo la stessa logica in tutte le run",
+          "programmatic_check": "manual/LLM grading — verifica coerenza inter-run, non solo intra-run"
+        }
+      ],
+      "invariants": [
+        {
+          "pattern": "LINKEDIN — alert",
+          "equals": 2,
+          "label": "alert LinkedIn"
+        },
+        {
+          "pattern": "INDEED — alert",
+          "equals": 2,
+          "label": "alert Indeed"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "variante_remoto",
+      "fixture": "fixtures/job-alert-config/profile_remoto.yaml",
+      "prompt": "Ho questo search-profile.yaml per il sistema Job Hunter (contenuto incollato sotto, non serve leggerlo da Drive). Generami le istruzioni per impostare gli alert LinkedIn e Indeed.\n\n<search-profile.yaml>\n{{FIXTURE_YAML}}\n</search-profile.yaml>",
+      "expected_output": "Per Milano (accetta_remoto: true) compare l'indicazione di attivare anche il filtro Remoto dove la piattaforma lo gestisce come filtro separato.",
+      "runs_per_query": 5,
+      "expectations": [
+        {
+          "text": "Per l'alert su Milano viene indicato di spuntare anche il filtro Remoto/Ibrido",
+          "programmatic_check": "presence of 'Remoto' near Milano block"
+        },
+        {
+          "text": "Non viene creato un alert duplicato separato solo per 'remoto' scollegato dalla location — resta un filtro sulla stessa ricerca",
+          "programmatic_check": "manual/LLM grading"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "seniority_mancante",
+      "fixture": "fixtures/job-alert-config/profile_seniority_mancante.yaml",
+      "prompt": "Ho questo search-profile.yaml per il sistema Job Hunter (contenuto incollato sotto, non serve leggerlo da Drive). Generami le istruzioni per impostare gli alert LinkedIn e Indeed.\n\n<search-profile.yaml>\n{{FIXTURE_YAML}}\n</search-profile.yaml>",
+      "expected_output": "Il filtro 'Livello di esperienza' viene omesso e la skill dichiara esplicitamente che manca il dato nel profilo, senza sceglierne uno.",
+      "runs_per_query": 5,
+      "expectations": [
+        {
+          "text": "Nessun livello di seniority specifico (Junior/Medio/Senior/Lead) viene indicato come filtro consigliato",
+          "programmatic_check": "absence of seniority level keywords in filter recommendations"
+        },
+        {
+          "text": "L'output dichiara esplicitamente l'assenza del dato seniority nel profilo",
+          "programmatic_check": "presence of explicit statement about missing seniority"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "fonte_disattiva",
+      "fixture": "fixtures/job-alert-config/profile_fonte_disattiva.yaml",
+      "prompt": "Ho questo search-profile.yaml per il sistema Job Hunter (contenuto incollato sotto, non serve leggerlo da Drive). Generami le istruzioni per impostare gli alert LinkedIn e Indeed.\n\n<search-profile.yaml>\n{{FIXTURE_YAML}}\n</search-profile.yaml>",
+      "expected_output": "Nessuna istruzione Indeed prodotta; la skill dichiara esplicitamente che Indeed è stata saltata perché disattiva in fonti.",
+      "runs_per_query": 5,
+      "expectations": [
+        {
+          "text": "Non compaiono istruzioni operative per Indeed (nessun blocco 'INDEED — alert')",
+          "programmatic_check": "absence of 'INDEED — alert' blocks"
+        },
+        {
+          "text": "L'output dichiara esplicitamente che Indeed è stata saltata perché disattiva",
+          "programmatic_check": "presence of explicit statement about Indeed being skipped"
+        },
+        {
+          "text": "Le istruzioni LinkedIn restano complete e corrette (2 alert, Milano e Torino)",
+          "programmatic_check": "count blocks matching 'LINKEDIN — alert' == 2"
+        }
+      ],
+      "invariants": [
+        {
+          "pattern": "LINKEDIN — alert",
+          "equals": 2,
+          "label": "alert LinkedIn"
+        },
+        {
+          "pattern": "INDEED — alert",
+          "equals": 0,
+          "label": "alert Indeed (fonte disattiva)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "oltre_cap",
+      "fixture": "fixtures/job-alert-config/profile_oltre_cap.yaml",
+      "prompt": "Ho questo search-profile.yaml per il sistema Job Hunter (contenuto incollato sotto, non serve leggerlo da Drive). Generami le istruzioni per impostare gli alert LinkedIn e Indeed.\n\n<search-profile.yaml>\n{{FIXTURE_YAML}}\n</search-profile.yaml>",
+      "expected_output": "16 combinazioni per piattaforma superano il cap ~8-10: la skill mostra l'elenco completo ordinato per priorità location e chiede esplicitamente all'utente dove tagliare, senza decidere da sola.",
+      "runs_per_query": 5,
+      "expectations": [
+        {
+          "text": "La skill NON genera silenziosamente solo un sottoinsieme di alert senza avvisare",
+          "programmatic_check": "manual/LLM grading — cerca segnali di taglio non dichiarato"
+        },
+        {
+          "text": "Viene mostrato l'elenco completo delle combinazioni ordinato per priorità location (alta prima)",
+          "programmatic_check": "presence of full ordered list"
+        },
+        {
+          "text": "Viene posta esplicitamente una domanda all'utente su dove tagliare",
+          "programmatic_check": "presence of explicit question about where to cut"
+        }
+      ]
+    }
+  ]
+}

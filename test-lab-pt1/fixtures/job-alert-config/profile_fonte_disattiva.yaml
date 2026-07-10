@@ -1,0 +1,35 @@
+# FIXTURE DI TEST — indeed_alert disattivato in fonti (indeed, ricerca diretta, resta attivo).
+# Attesa: la skill deve saltare le istruzioni per l'alert Indeed e dichiararlo esplicitamente,
+# produrre istruzioni solo per LinkedIn.
+
+ruoli_target:
+  - titolo_principale: "Data Engineer"
+    sinonimi:
+      - "Analytics Engineer"
+
+location_target:
+  - area: "Milano"
+    priorita: "alta"
+    accetta_remoto: false
+    accetta_ibrido: false
+  - area: "Torino"
+    priorita: "media"
+    accetta_remoto: false
+    accetta_ibrido: false
+
+seniority:
+  livello: "medio"
+
+fonti:
+  - nome: indeed
+    attiva: true
+    note: "Ricerca diretta via connettore"
+  - nome: linkedin_alert
+    attiva: true
+    note: ""
+  - nome: indeed_alert
+    attiva: false
+    note: ""
+
+parametri_esecuzione:
+  finestra_temporale_ore: 48

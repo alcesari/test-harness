@@ -1,0 +1,12 @@
+# Output delle run: rigenerabili, non si versionano
+runs/*
+!runs/.gitkeep
+
+# Digest prodotti
+DIGEST.md
+DIGEST.json
+
+# Rumore di sistema
+.DS_Store
+__pycache__/
+*.pyc

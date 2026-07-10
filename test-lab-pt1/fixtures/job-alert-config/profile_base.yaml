@@ -1,0 +1,36 @@
+# FIXTURE DI TEST — non è il search-profile reale di Alberto.
+# Caso "normale": 1 ruolo con sinonimi, 2 location senza remoto, seniority presente,
+# entrambe le fonti attive. Combinazioni attese: 2 location x 2 piattaforme = 4 alert totali,
+# nessuna variante "remoto" (per tenere il conteggio deterministico e univoco).
+
+ruoli_target:
+  - titolo_principale: "Data Engineer"
+    sinonimi:
+      - "Analytics Engineer"
+
+location_target:
+  - area: "Milano"
+    priorita: "alta"
+    accetta_remoto: false
+    accetta_ibrido: false
+  - area: "Torino"
+    priorita: "media"
+    accetta_remoto: false
+    accetta_ibrido: false
+
+seniority:
+  livello: "medio"
+
+fonti:
+  - nome: indeed
+    attiva: true
+    note: "Ricerca diretta via connettore"
+  - nome: linkedin_alert
+    attiva: true
+    note: ""
+  - nome: indeed_alert
+    attiva: true
+    note: ""
+
+parametri_esecuzione:
+  finestra_temporale_ore: 48

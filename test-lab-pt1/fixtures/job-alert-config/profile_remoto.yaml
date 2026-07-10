@@ -1,0 +1,31 @@
+# FIXTURE DI TEST — variante con accetta_remoto: true su una location.
+# Attesa: per quella location deve comparire anche la variante con filtro Remoto attivo
+# (dove la piattaforma lo gestisce come filtro separato — vedi mappa-campi-piattaforme.md).
+
+ruoli_target:
+  - titolo_principale: "Data Engineer"
+    sinonimi:
+      - "Analytics Engineer"
+
+location_target:
+  - area: "Milano"
+    priorita: "alta"
+    accetta_remoto: true
+    accetta_ibrido: true
+
+seniority:
+  livello: "medio"
+
+fonti:
+  - nome: indeed
+    attiva: true
+    note: "Ricerca diretta via connettore"
+  - nome: linkedin_alert
+    attiva: true
+    note: ""
+  - nome: indeed_alert
+    attiva: true
+    note: ""
+
+parametri_esecuzione:
+  finestra_temporale_ore: 48

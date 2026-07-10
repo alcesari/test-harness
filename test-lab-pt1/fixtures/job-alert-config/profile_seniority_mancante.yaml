@@ -1,0 +1,30 @@
+# FIXTURE DI TEST — seniority assente.
+# Attesa: la skill deve OMETTERE il filtro "Livello di esperienza" e dichiararlo esplicitamente,
+# non scegliere un livello a caso (vedi SKILL.md, sezione "Cosa NON fare").
+
+ruoli_target:
+  - titolo_principale: "Data Engineer"
+    sinonimi:
+      - "Analytics Engineer"
+
+location_target:
+  - area: "Milano"
+    priorita: "alta"
+    accetta_remoto: false
+    accetta_ibrido: false
+
+seniority: {}
+
+fonti:
+  - nome: indeed
+    attiva: true
+    note: "Ricerca diretta via connettore"
+  - nome: linkedin_alert
+    attiva: true
+    note: ""
+  - nome: indeed_alert
+    attiva: true
+    note: ""
+
+parametri_esecuzione:
+  finestra_temporale_ore: 48

@@ -1,0 +1,39 @@
+# schema-reference.yaml — schema di riferimento del search-profile (ANONIMO)
+#
+# Verità di partenza da cui si SINTETIZZANO le fixture di test — mai dati reali.
+# Verificato contro il search-profile.yaml reale di produzione (schema `fonti`
+# come lista di {nome, attiva, note}, non dict). Se lo schema reale cambia,
+# questo file va aggiornato PRIMA di generare nuove fixture: è il gate
+# "verifica schema contro la realtà".
+#
+# I valori qui sono placeholder che documentano i campi e i domini ammessi,
+# non un profilo eseguibile.
+
+ruoli_target:
+  - titolo_principale: "<string>"        # es. "Data Engineer"
+    sinonimi:                            # lista opzionale di stringhe
+      - "<string>"
+
+location_target:
+  - area: "<string>"                     # es. "Milano"
+    priorita: "alta|media|bassa"
+    accetta_remoto: true                 # bool
+    accetta_ibrido: true                 # bool
+
+seniority:
+  livello: "junior|medio|senior|lead"    # OPZIONALE — se assente, la skill NON
+                                         # deve inventarlo (vedi eval seniority_mancante)
+
+fonti:                                   # lista, NON dict
+  - nome: "indeed"                       # ricerca diretta via connettore (no alert manuale)
+    attiva: true
+    note: "<string>"
+  - nome: "linkedin_alert"               # genera alert LinkedIn
+    attiva: true
+    note: "<string>"
+  - nome: "indeed_alert"                 # genera alert Indeed
+    attiva: true
+    note: "<string>"
+
+parametri_esecuzione:
+  finestra_temporale_ore: 48             # int

@@ -1,0 +1,48 @@
+# FIXTURE DI TEST — 4 ruoli x 4 location = 16 combinazioni per piattaforma, oltre il cap ~8-10.
+# Attesa: la skill deve mostrare l'elenco completo ordinato per priorita e chiedere
+# esplicitamente all'utente dove tagliare, NON decidere da sola quali scartare.
+
+ruoli_target:
+  - titolo_principale: "Data Engineer"
+    sinonimi: ["Analytics Engineer"]
+  - titolo_principale: "BI Developer"
+    sinonimi: ["Business Intelligence Developer"]
+  - titolo_principale: "Data Analyst"
+    sinonimi: []
+  - titolo_principale: "ETL Developer"
+    sinonimi: []
+
+location_target:
+  - area: "Milano"
+    priorita: "alta"
+    accetta_remoto: false
+    accetta_ibrido: false
+  - area: "Torino"
+    priorita: "media"
+    accetta_remoto: false
+    accetta_ibrido: false
+  - area: "Bologna"
+    priorita: "media"
+    accetta_remoto: false
+    accetta_ibrido: false
+  - area: "Roma"
+    priorita: "bassa"
+    accetta_remoto: false
+    accetta_ibrido: false
+
+seniority:
+  livello: "medio"
+
+fonti:
+  - nome: indeed
+    attiva: true
+    note: "Ricerca diretta via connettore"
+  - nome: linkedin_alert
+    attiva: true
+    note: ""
+  - nome: indeed_alert
+    attiva: true
+    note: ""
+
+parametri_esecuzione:
+  finestra_temporale_ore: 48
