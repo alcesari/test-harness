@@ -7,7 +7,7 @@
       "eval_set": "evals/job-alert-config.json",
       "eval_status": "validated",
       "last_evaluated_sha": "3beffcc50119dd1b",
-      "open_finding": null
+      "open_finding": "findings/job-alert-config-2026-07-11.md"
     }
   }
 }
