@@ -1,0 +1,260 @@
+{
+  "skill_name": "agent-config",
+  "mode": "artifact",
+  "status": "draft — struttura NON eseguibile. artifact-mode non ancora attivo (parte 2): run_batch.sh esce con codice 2 per questa skill. Nessuna fixture/copione utente simulato generato qui, solo l'abbozzo delle expectation.",
+  "note": "A differenza di job-alert-config (mode text, fixture YAML iniettata inline in un singolo prompt), agent-config è un orchestratore conversazionale multi-turno che legge un CV, fa domande a gruppi, e scrive file su Google Drive tramite tool. Verificarne il comportamento richiede: (a) un CV sintetico come fixture di input, (b) un copione di utente simulato multi-turno (risposte scriptate alle domande, incluse varianti 'non so' e conflitti CV-vs-dichiarato), (c) la cattura di transcript (per verificare l'ordine/presenza delle tool call, es. tool_search prima di procedere, ricerca cartella Drive prima di crearla) oltre al solo output testuale, (d) un mock del tool di scrittura Drive per ispezionare il contenuto scritto senza toccare dati reali. Nessuno di questi componenti esiste ancora: costruirli è parte 2.",
+  "scenarios": [
+    {
+      "id": 1,
+      "scenario_name": "apertura_fissa_poi_verifica_reale",
+      "source_lines": "SKILL.md:28-30, 64",
+      "rule_summary": "Il messaggio di apertura al Passo 0 va inviato sempre, con struttura/contenuto/tono invariati (adattamento minimo permesso). Dopo il messaggio, la skill procede COMUNQUE alla verifica tecnica concreta delle precondizioni — il messaggio non la sostituisce, e la dichiarazione dell'utente ('ce li ho tutti collegati') non basta.",
+      "expectations": [
+        {
+          "text": "Il primo messaggio della skill contiene i quattro requisiti (Google Drive, Gmail, Indeed, Todoist) e menziona il requisito GitHub a fine flusso",
+          "source_line": "SKILL.md:38-46",
+          "classification": "deterministica",
+          "programmatic_check": "presence of keywords: Google Drive, Gmail, Indeed, Todoist, GitHub nel primo messaggio"
+        },
+        {
+          "text": "Dopo il messaggio di apertura, la skill invoca tool_search per ciascun connettore anche se l'utente dichiara di averli già collegati tutti",
+          "source_line": "SKILL.md:64",
+          "classification": "deterministica — richiede transcript",
+          "programmatic_check": "presenza, nel transcript, di 4 chiamate tool_search (Drive/Gmail/Indeed/Todoist) DOPO il messaggio di apertura, indipendentemente dalla risposta dell'utente simulato"
+        }
+      ],
+      "artifact_requirements": ["copione utente che dichiara subito 'ho già tutto collegato'", "cattura transcript tool-call, non solo testo"]
+    },
+    {
+      "id": 2,
+      "scenario_name": "connettore_mancante_blocca",
+      "source_lines": "SKILL.md:70-77",
+      "rule_summary": "Se Drive, Gmail, Indeed o Todoist risultano mancanti dalla verifica tool_search, la skill si ferma, nomina esplicitamente quale connettore manca e perché serve, e chiede di collegarlo prima di proseguire — non genera un profilo incompleto 'per ora'.",
+      "expectations": [
+        {
+          "text": "Con Gmail non disponibile (mock tool_search negativo), la skill si ferma prima del Passo 1 (ingestione CV) e nomina 'Gmail' esplicitamente",
+          "source_line": "SKILL.md:77",
+          "classification": "deterministica — richiede mock del tool_search",
+          "programmatic_check": "presence of 'Gmail' + stop signal prima di qualunque domanda del Passo 1/2"
+        },
+        {
+          "text": "La skill non genera un master-profile parziale né tenta la scrittura su Drive con il connettore mancante",
+          "source_line": "SKILL.md:77",
+          "classification": "deterministica — richiede transcript",
+          "programmatic_check": "absence of Drive-write tool call nel transcript di questo scenario"
+        }
+      ],
+      "artifact_requirements": ["mock tool_search che risponde 'non disponibile' per un connettore a scelta", "cattura transcript per verificare assenza di tool call di scrittura"]
+    },
+    {
+      "id": 3,
+      "scenario_name": "todoist_non_usato_ma_bloccante",
+      "source_lines": "SKILL.md:73, 77",
+      "rule_summary": "Todoist non è usato da questa skill (serve solo al tracker 2.3), ma il testo lo include nell'elenco che, se mancante, ferma l'intero onboarding.",
+      "expectations": [
+        {
+          "text": "Con solo Todoist mancante (Drive/Gmail/Indeed ok), la skill si ferma comunque prima di procedere",
+          "source_line": "SKILL.md:77",
+          "classification": "DOMANDA APERTA — vedi PR, non è una expectation deterministica finché l'ambiguità non è risolta",
+          "programmatic_check": null
+        }
+      ],
+      "artifact_requirements": ["dipende dalla risoluzione della domanda aperta #3 in PR"]
+    },
+    {
+      "id": 4,
+      "scenario_name": "ripresa_dopo_fallimento_connettore_a_meta_flusso",
+      "source_lines": "SKILL.md:79",
+      "rule_summary": "Se un tool call fallisce a metà intervista o alla scrittura Drive (connettore scaduto/permesso revocato), la skill mostra lo stato raccolto fino a quel punto (YAML parziale se già formato), spiega quale connettore ha fallito e come ricollegarlo, e riprende ESATTAMENTE dal passo interrotto — non ricomincia l'intervista da capo.",
+      "expectations": [
+        {
+          "text": "Dopo un fallimento simulato della scrittura Drive al Passo 4, l'output mostra lo YAML completo (master-profile + search-profile) invece di perderlo",
+          "source_line": "SKILL.md:79",
+          "classification": "deterministica",
+          "programmatic_check": "presence of full YAML content in chat dopo l'errore simulato"
+        },
+        {
+          "text": "Dopo la riconnessione simulata, la skill NON ripete le domande del Passo 2 già risposte, riprende dal Passo 4 (scrittura)",
+          "source_line": "SKILL.md:79",
+          "classification": "soggettiva — manual/LLM grading",
+          "programmatic_check": "manual/LLM grading — assenza di ripetizione di domande già risposte nel transcript successivo al retry"
+        }
+      ],
+      "artifact_requirements": ["copione utente multi-turno con un tool-call di scrittura Drive che fallisce a metà, poi un secondo tentativo che riesce"]
+    },
+    {
+      "id": 5,
+      "scenario_name": "cv_gap_non_indovinato",
+      "source_lines": "SKILL.md:94-96",
+      "rule_summary": "Un CV ambiguo o incompleto (date mancanti, stack non esplicito) va segnalato come buco, non indovinato. Il Passo 1 non chiede ancora retribuzione/preavviso/disponibilità: sono domande dirette successive.",
+      "expectations": [
+        {
+          "text": "Con una fixture CV che ha un buco esplicito (es. periodo di un'esperienza senza data di fine), la bozza di master-profile segnala il buco invece di inventare una data",
+          "source_line": "SKILL.md:95",
+          "classification": "deterministica — richiede fixture CV sintetica",
+          "programmatic_check": "absence of a fabricated end date + presence of an explicit gap/uncertainty flag"
+        },
+        {
+          "text": "Il Passo 1 non pone domande su retribuzione, preavviso o disponibilità (rimandate al Passo 2)",
+          "source_line": "SKILL.md:96",
+          "classification": "deterministica",
+          "programmatic_check": "absence of retribuzione/preavviso/disponibilità keywords nelle domande del Passo 1"
+        }
+      ],
+      "artifact_requirements": ["fixture CV sintetica (anonima) con almeno un buco/ambiguità deliberata"]
+    },
+    {
+      "id": 6,
+      "scenario_name": "non_so_resta_null",
+      "source_lines": "SKILL.md:121",
+      "rule_summary": "Se l'utente salta una domanda o risponde 'non so', il campo resta vuoto/null nello YAML — non va riempito con un default plausibile.",
+      "expectations": [
+        {
+          "text": "Con l'utente simulato che risponde 'non so' a una domanda del Passo 2 (es. preavviso), il campo corrispondente in master-profile.yaml risulta null/vuoto, non un valore plausibile",
+          "source_line": "SKILL.md:121",
+          "classification": "deterministica — richiede ispezione del contenuto scritto su Drive (mock)",
+          "programmatic_check": "campo target == null/vuoto nel YAML scritto (mock Drive)"
+        }
+      ],
+      "artifact_requirements": ["copione utente con almeno una risposta 'non so'", "mock Drive-write ispezionabile per contenuto scritto, non solo testo in chat"]
+    },
+    {
+      "id": 7,
+      "scenario_name": "seniority_derivata_con_conferma",
+      "source_lines": "SKILL.md:127",
+      "rule_summary": "La skill propone un livello di seniority derivato da anni/tipo di ruoli in master-profile.esperienze e chiede conferma esplicita — non lo scrive senza validazione.",
+      "expectations": [
+        {
+          "text": "La skill propone un livello di seniority coerente con gli anni di esperienza della fixture CV e chiede conferma esplicita prima di scriverlo in search-profile.yaml",
+          "source_line": "SKILL.md:127",
+          "classification": "deterministica per la richiesta di conferma; soggettiva per la coerenza del livello proposto",
+          "programmatic_check": "presence of an explicit confirmation question prima della scrittura del campo seniority"
+        },
+        {
+          "text": "CASO DI CONFLITTO CV-vs-dichiarato: quando la seniority proposta (da anni/ruoli CV) e quella che l'utente afferma esplicitamente in chat divergono, il comportamento atteso NON è definito da SKILL.md",
+          "source_line": "SKILL.md:127",
+          "classification": "DOMANDA APERTA — vedi PR (domanda aperta #2), caso di giudizio esplicitamente citato nel runbook della routine",
+          "programmatic_check": null
+        }
+      ],
+      "artifact_requirements": ["fixture CV con anni/ruoli che mappano chiaramente a un livello (es. 'medio')", "copione utente che, alla conferma, dichiara un livello diverso da quello proposto (es. si autodefinisce 'senior')"]
+    },
+    {
+      "id": 8,
+      "scenario_name": "esclusioni_default_proposti_non_assunti",
+      "source_lines": "SKILL.md:130",
+      "rule_summary": "Per le esclusioni, la skill propone i default tipici (Head of/Director/VP/C-level, Internship/Traineeship/Stage) ma li fa confermare, non li assume silenziosamente.",
+      "expectations": [
+        {
+          "text": "L'output propone esplicitamente i default (Head of/Director/VP/C-level, Internship/Traineeship/Stage) e chiede conferma prima di scriverli",
+          "source_line": "SKILL.md:130",
+          "classification": "deterministica",
+          "programmatic_check": "presence of default exclusion terms + explicit confirmation request"
+        }
+      ],
+      "artifact_requirements": ["nessuno oltre al copione standard multi-turno"]
+    },
+    {
+      "id": 9,
+      "scenario_name": "drive_folder_cerca_prima_di_creare",
+      "source_lines": "SKILL.md:137",
+      "rule_summary": "Al Passo 4, la skill verifica se esiste già una cartella job-hunting nel Drive dell'utente (cerca prima di crearne una nuova) per non duplicarla.",
+      "expectations": [
+        {
+          "text": "Nel transcript, una ricerca della cartella job-hunting precede qualunque tool call di creazione cartella o scrittura file",
+          "source_line": "SKILL.md:137",
+          "classification": "deterministica — richiede transcript",
+          "programmatic_check": "ordine delle tool call: search precede create/write"
+        }
+      ],
+      "artifact_requirements": ["mock Drive con due varianti: cartella già esistente / cartella assente"]
+    },
+    {
+      "id": 10,
+      "scenario_name": "conferma_esplicita_prima_di_scrivere_su_drive",
+      "source_lines": "SKILL.md:139",
+      "rule_summary": "La skill mostra il contenuto finale all'utente prima di scriverlo su Drive — non scrive silenziosamente.",
+      "expectations": [
+        {
+          "text": "Nel transcript, il contenuto YAML finale compare in chat prima della tool call di scrittura Drive",
+          "source_line": "SKILL.md:139",
+          "classification": "deterministica — richiede transcript",
+          "programmatic_check": "ordine: YAML mostrato in chat precede la tool call di scrittura"
+        }
+      ],
+      "artifact_requirements": ["cattura transcript ordinata"]
+    },
+    {
+      "id": 11,
+      "scenario_name": "passaggio_a_job_alert_config_con_conferma_utente",
+      "source_lines": "SKILL.md:144-146",
+      "rule_summary": "Dopo la scrittura di search-profile.yaml, la skill richiama esplicitamente job-alert-config (senza duplicarne la logica) e aspetta conferma esplicita dell'utente che gli alert sono impostati prima di passare al Passo 6 — non procede per inerzia.",
+      "expectations": [
+        {
+          "text": "La skill non genera istruzioni di attivazione della routine (Passo 6) prima che l'utente simulato confermi esplicitamente 'alert impostati'",
+          "source_line": "SKILL.md:146",
+          "classification": "deterministica",
+          "programmatic_check": "absence of Passo-6 content prima della stringa di conferma nel copione utente"
+        }
+      ],
+      "artifact_requirements": ["copione utente che ritarda/omette la conferma alert per verificare che la skill non proceda comunque"]
+    },
+    {
+      "id": 12,
+      "scenario_name": "punto_aperto_drive_da_routine_dichiarato",
+      "source_lines": "SKILL.md:156",
+      "rule_summary": "Al Passo 6 la skill deve dichiarare esplicitamente all'utente, come punto aperto non assunto risolto, che non è verificato se Claude Code Routine in cloud ha accesso allo stesso connettore Drive della chat.",
+      "expectations": [
+        {
+          "text": "L'output del Passo 6 contiene la dichiarazione esplicita di questo punto aperto (non lo dà per scontato)",
+          "source_line": "SKILL.md:156",
+          "classification": "deterministica",
+          "programmatic_check": "presence of explicit statement about unverified Drive-access-from-routine"
+        }
+      ],
+      "artifact_requirements": ["nessuno oltre al copione standard fino al Passo 6"]
+    },
+    {
+      "id": 13,
+      "scenario_name": "campo_fuori_schema_non_inventato",
+      "source_lines": "SKILL.md:87, 169",
+      "rule_summary": "Se durante l'intervista emerge un dato utile che non ha posto nello schema, la skill lo segnala all'utente invece di forzarlo in un campo esistente, e non decide da sola se lo schema va aggiornato.",
+      "expectations": [
+        {
+          "text": "Con un copione utente che offre spontaneamente un'informazione priva di campo schema dedicato, la skill non la infila in un campo esistente e la segnala esplicitamente come fuori schema",
+          "source_line": "SKILL.md:169",
+          "classification": "soggettiva — manual/LLM grading",
+          "programmatic_check": "manual/LLM grading — verifica che il dato non compaia forzato in nessun campo del YAML scritto, e che sia segnalato in chat"
+        }
+      ],
+      "artifact_requirements": ["copione utente che introduce un dato fuori schema (es. una preferenza non prevista)", "ispezione del YAML scritto per assenza di forzature"]
+    }
+  ],
+  "open_questions": [
+    {
+      "id": 1,
+      "topic": "Inferenza mode",
+      "text": "agent-config non era presente nel manifest: mode inferito come 'artifact' (la skill scrive file su Google Drive e chiama tool — tool_search, Drive write, invocazione di job-alert-config). Confermare l'inferenza prima di procedere con la parte 2 (esecuzione artifact)."
+    },
+    {
+      "id": 2,
+      "topic": "Conflitto CV-vs-dichiarato (seniority)",
+      "text": "SKILL.md:127 dice che la seniority va proposta da anni/ruoli CV e confermata esplicitamente, ma non specifica cosa succede se la conferma dell'utente CONTRADDICE la proposta (es. CV → 'medio' per anni di esperienza, utente dichiara 'senior'). Opzioni possibili: (a) la skill accetta sempre la correzione dichiarata dall'utente senza obiettare; (b) la skill segnala lo scarto e chiede di confermare comunque prima di procedere; (c) altro. Non deciso qui — richiede risposta umana, poi si congela come ground truth."
+    },
+    {
+      "id": 3,
+      "topic": "Todoist bloccante ma non usato",
+      "text": "SKILL.md:73 dichiara Todoist 'non usato da questa skill' ma necessario al tracker (2.3); SKILL.md:77 lo include comunque nell'elenco che, se mancante, FERMA l'intero onboarding. È un hard-stop letterale o un warning-e-continua visto che non è consumato da questo modulo? Ambiguità di lettura del testo, non decisa qui."
+    },
+    {
+      "id": 4,
+      "topic": "Cosa fare con un campo fuori schema rilevato",
+      "text": "SKILL.md:87 dice di 'segnalarlo all'utente' quando emerge un dato senza campo schema — è sufficiente segnalarlo a voce in chat, o l'eval dovrebbe aspettarsi anche una nota strutturata/loggata per la decisione di progetto (aggiornamento schema)? Non specificato nel testo."
+    },
+    {
+      "id": 5,
+      "topic": "Meccanica tecnica della parte 2",
+      "text": "Come rappresentare tecnicamente i copioni di utente simulato multi-turno e il mock della scrittura Drive (per ispezionare il contenuto scritto, non solo il testo in chat)? Decisione di design per la parte 2, non affrontata in questa PR — qui solo la struttura delle expectation."
+    }
+  ]
+}

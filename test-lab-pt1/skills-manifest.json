@@ -8,6 +8,16 @@
       "eval_status": "validated",
       "last_evaluated_sha": "3beffcc50119dd1b",
       "open_finding": null
+    },
+    "agent-config": {
+      "mode": "artifact",
+      "mode_inferred": true,
+      "mode_inference_note": "Non dichiarato: skill assente dal manifest prima di questa PR. Inferito da SKILL.md: scrive master-profile.yaml/search-profile.yaml su Google Drive e chiama tool (tool_search, Drive write) — domanda aperta nella PR, va confermato dall'umano.",
+      "skill_path": "skills/agent-config",
+      "eval_set": "evals/agent-config.json",
+      "eval_status": "draft",
+      "last_evaluated_sha": null,
+      "open_finding": null
     }
   }
 }
