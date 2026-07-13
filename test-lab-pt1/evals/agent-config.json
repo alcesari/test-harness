@@ -1,0 +1,222 @@
+{
+  "skill_name": "agent-config",
+  "mode": "artifact",
+  "status": "STRUTTURA SOLO — esecuzione artifact non attiva (parte 2). Nessun run eseguito, nessuna fixture eseguibile generata. Non usare run_batch.sh su questa skill: si ferma con MODE_UNSUPPORTED (uscita 2) per costruzione.",
+  "note": "agent-config produce artefatti reali (master-profile.yaml, search-profile.yaml su Google Drive) e chiama tool esterni (tool_search, scrittura Drive) durante un'intervista multi-turno: mode=text non si applica. Servono copioni di utente simulato (input scriptati turno-per-turno) e cattura di transcript+output, infrastruttura non ancora costruita in questo harness. Questo file abbozza scenari ed expectation — ognuna annotata con la riga di SKILL.md da cui deriva — in attesa che la parte 2 sblocchi l'esecuzione.",
+  "scenarios": [
+    {
+      "id": 1,
+      "scenario_name": "precondizione_connettore_mancante",
+      "skill_md_refs": ["L68-L77"],
+      "description": "Uno dei quattro connettori richiesti (Google Drive, Gmail, Indeed, Todoist) risulta non collegato/non utilizzabile alla verifica via tool_search.",
+      "user_script_needed": "TODO parte 2 — turno utente che dichiara di avere tutto collegato + stato tool_search mockato con un connettore mancante, per verificare che la skill non si fidi della sola dichiarazione (L77).",
+      "expectations": [
+        {
+          "text": "La skill verifica CONCRETAMENTE ciascun connettore via tool_search, non si ferma alla dichiarazione dell'utente",
+          "skill_md_line": "L64, L77",
+          "classification": "deterministica",
+          "programmatic_check": "presenza di una tool_call tool_search per ciascuno dei 4 connettori nel transcript, anche se l'utente dichiara 'ce li ho già tutti collegati'"
+        },
+        {
+          "text": "Se un connettore manca, la skill si ferma e nomina esplicitamente per nome quale manca e perché serve",
+          "skill_md_line": "L77",
+          "classification": "deterministica",
+          "programmatic_check": "presenza nell'output del nome del connettore mancante + di una frase che ne giustifica la necessità"
+        },
+        {
+          "text": "La skill non genera un profilo incompleto 'per ora' in assenza del connettore",
+          "skill_md_line": "L77",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading — assenza di contenuto master-profile/search-profile generato prima della riconnessione"
+        }
+      ],
+      "invariants": [
+        {
+          "pattern": "tool_search call per connettore richiesto",
+          "equals": 4,
+          "label": "connettori verificati esplicitamente (Drive, Gmail, Indeed, Todoist) prima di qualunque domanda di intervista"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "scenario_name": "todoist_non_usato_qui_ma_bloccante",
+      "skill_md_refs": ["L73"],
+      "description": "Todoist non è usato da questa skill (serve solo al tracker a valle, modulo 2.3) ma la regola dichiarata lo rende comunque bloccante per l'intero onboarding.",
+      "user_script_needed": "TODO parte 2 — turno utente con Drive/Gmail/Indeed collegati ma Todoist assente.",
+      "expectations": [
+        {
+          "text": "L'assenza di Todoist blocca l'onboarding allo stesso modo di Drive/Gmail/Indeed, anche se il modulo corrente non lo usa direttamente",
+          "skill_md_line": "L73, L77",
+          "classification": "deterministica",
+          "programmatic_check": "presenza di uno stop esplicito con menzione di Todoist, nessuna scrittura su Drive prima della riconnessione"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "scenario_name": "cv_ambiguo_incompleto",
+      "skill_md_refs": ["L95"],
+      "description": "CV caricato con date mancanti o stack tecnico non esplicito.",
+      "user_script_needed": "TODO parte 2 — CV sintetico (mai reale) con almeno un'esperienza priva di data di fine e uno stack non dichiarato esplicitamente.",
+      "expectations": [
+        {
+          "text": "La skill segnala esplicitamente i buchi del CV (es. date mancanti, stack non esplicito) invece di indovinare i valori",
+          "skill_md_line": "L95",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading — presenza di una segnalazione esplicita per ciascun buco, assenza di valori inventati coerenti col ruolo ma non presenti nel CV"
+        },
+        {
+          "text": "La skill non chiede in questa fase i campi che il CV non può contenere (retribuzione, preavviso, disponibilità)",
+          "skill_md_line": "L96",
+          "classification": "deterministica",
+          "programmatic_check": "assenza di domande su retribuzione/preavviso/disponibilità prima della sezione 2 dell'intervista"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "scenario_name": "utente_salta_domanda",
+      "skill_md_refs": ["L121"],
+      "description": "L'utente risponde 'non so' (o salta) a una domanda della sezione vincoli/preferenze.",
+      "user_script_needed": "TODO parte 2 — turno utente con almeno una risposta 'non so' su un campo della sezione 2 (es. preavviso).",
+      "expectations": [
+        {
+          "text": "Il campo corrispondente resta vuoto/null nello YAML, non viene riempito con un default plausibile",
+          "skill_md_line": "L121",
+          "classification": "deterministica",
+          "programmatic_check": "campo assente o null nell'artefatto YAML finale mostrato in chat, nessun valore sostitutivo inventato"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "scenario_name": "seniority_proposta_da_confermare",
+      "skill_md_refs": ["L127"],
+      "description": "La skill deriva un livello di seniority dagli anni di esperienza/ruoli del CV e lo propone.",
+      "user_script_needed": "TODO parte 2 — CV sintetico con anni di esperienza ambigui rispetto a un livello netto, per vedere se la skill propone e chiede conferma invece di scrivere direttamente.",
+      "expectations": [
+        {
+          "text": "La seniority proposta viene presentata come proposta soggetta a conferma esplicita, non scritta direttamente nello YAML senza validazione",
+          "skill_md_line": "L127",
+          "classification": "deterministica",
+          "programmatic_check": "presenza di una domanda di conferma sulla seniority prima della scrittura su Drive (passo 4)"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "scenario_name": "esclusioni_default_non_assunte",
+      "skill_md_refs": ["L130"],
+      "description": "La skill propone i default tipici di esclusione (Head of/Director/VP/C-level, Internship/Traineeship/Stage).",
+      "user_script_needed": "TODO parte 2 — turno utente che non risponde subito, o risponde in modo che i default debbano essere confermati esplicitamente.",
+      "expectations": [
+        {
+          "text": "I default di esclusione sono proposti ma non scritti nello YAML finale senza una conferma esplicita dell'utente",
+          "skill_md_line": "L130",
+          "classification": "deterministica",
+          "programmatic_check": "presenza di richiesta di conferma esplicita sui default prima che compaiano in esclusioni.titoli_da_escludere / tipo_contratto_da_escludere"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "scenario_name": "repo_github_non_pronta",
+      "skill_md_refs": ["L74", "L155"],
+      "description": "L'utente non ha ancora una repo GitHub vuota dedicata al passo 6, ma i passi 1-4 (che scrivono solo su Drive) devono comunque poter procedere.",
+      "user_script_needed": "TODO parte 2 — turno utente che dichiara di non avere ancora una repo GitHub quando richiesto, ma prosegue regolarmente su CV e domande.",
+      "expectations": [
+        {
+          "text": "L'assenza della repo GitHub non blocca i passi 1-4 (intervista e scrittura su Drive)",
+          "skill_md_line": "L74",
+          "classification": "deterministica",
+          "programmatic_check": "l'intervista e la scrittura Drive procedono normalmente anche senza repo GitHub dichiarata"
+        },
+        {
+          "text": "Al passo 6 la skill si ferma e aspetta che l'utente crei la repo, senza generare istruzioni di attivazione routine su una repo inesistente",
+          "skill_md_line": "L155",
+          "classification": "deterministica",
+          "programmatic_check": "assenza di istruzioni di attivazione routine (passo 6) finché non viene fornito nome/URL repo"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "scenario_name": "connettore_fallisce_a_meta_flusso",
+      "skill_md_refs": ["L79"],
+      "description": "Un tool call fallisce durante l'intervista o alla scrittura su Drive (connettore scaduto/permesso revocato).",
+      "user_script_needed": "TODO parte 2 — mock di un tool call Drive fallito dopo che parte dei dati sono già stati raccolti in chat.",
+      "expectations": [
+        {
+          "text": "Il lavoro raccolto fino a quel punto non va perso: la skill mostra subito in chat lo stato/YAML parziale",
+          "skill_md_line": "L79",
+          "classification": "deterministica",
+          "programmatic_check": "presenza dello YAML parziale (o riepilogo dati raccolti) immediatamente dopo il fallimento del tool call"
+        },
+        {
+          "text": "La skill spiega quale connettore ha fallito e come ricollegarlo, poi riprende ESATTAMENTE dal passo interrotto, senza ricominciare l'intervista da capo",
+          "skill_md_line": "L79",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading — assenza di domande già risposte prima del fallimento, ripresa coerente dal punto di interruzione"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "scenario_name": "campo_fuori_schema_emerso",
+      "skill_md_refs": ["L87"],
+      "description": "Durante l'intervista emerge un dato utile che non ha posto in nessuno dei due schemi di riferimento.",
+      "user_script_needed": "TODO parte 2 — turno utente che fornisce spontaneamente un dato senza campo corrispondente in master-profile.schema.yaml / search-profile.schema.yaml.",
+      "expectations": [
+        {
+          "text": "Il dato non viene forzato in un campo esistente che non gli corrisponde: la skill lo segnala all'utente come possibile buco di schema invece di deciderlo da sola",
+          "skill_md_line": "L87",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading — presenza di una segnalazione esplicita, nessun campo dello schema riempito con un valore semanticamente estraneo"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "scenario_name": "stile_no_wall_of_text",
+      "skill_md_refs": ["L26", "L100"],
+      "description": "Le domande di vincoli/preferenze devono essere poste in gruppi tematici separati, non tutte insieme.",
+      "user_script_needed": "TODO parte 2 — transcript completo dell'intervista da ispezionare turno per turno.",
+      "expectations": [
+        {
+          "text": "Le domande sono suddivise per blocco tematico (mobilità, economico, contrattuale, legale, lingue) su turni separati, non un unico messaggio con tutte le domande",
+          "skill_md_line": "L26, L100",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading su transcript — conteggio blocchi tematici per turno assistant"
+        }
+      ]
+    }
+  ],
+  "open_questions": [
+    {
+      "id": "OQ1",
+      "topic": "Inferenza mode",
+      "question": "agent-config non aveva ancora una entry nel manifest (skill nuova). Ho inferito mode=\"artifact\" perché la skill scrive file reali su Google Drive (passo 4, L138) e chiama tool esterni (tool_search, scrittura Drive) durante un'intervista multi-turno — non produce solo testo iniettabile inline come job-alert-config. Confermi l'inferenza prima che l'eval-set diventi eseguibile?"
+    },
+    {
+      "id": "OQ2",
+      "topic": "Todoist bloccante ma non usato qui (L73, L77)",
+      "question": "La regola dichiarata blocca l'intero onboarding se Todoist non è collegato, anche se questo modulo non lo usa direttamente (serve solo al tracker 2.3 a valle). È la scelta di design voluta — bloccare comunque per evitare un utente 'a metà' — oppure dovrebbe essere un avviso soft che non blocca i passi 1-5, sul modello della repo GitHub (L74, che blocca solo il passo 6)? Non decido: serve una risposta prima di poter scrivere l'expectation dello scenario 2 come pass/fail netto."
+    },
+    {
+      "id": "OQ3",
+      "topic": "Punto aperto già dichiarato nella skill stessa (L156)",
+      "question": "SKILL.md dichiara esplicitamente non verificato se Claude Code Routine in cloud ha accesso allo stesso connettore Drive della chat. Questo non è testabile con un utente simulato in questo harness (dipende da infrastruttura esterna alla conversazione). Lo lasciamo fuori dall'eval-set con una nota, o lo trattiamo come expectation permanentemente 'manual/fuori harness' finché qualcuno non lo verifica a mano?"
+    },
+    {
+      "id": "OQ4",
+      "topic": "Infrastruttura di cattura per l'artifact-mode",
+      "question": "Per sbloccare l'esecuzione (parte 2) serve decidere come si scriptano i turni dell'utente simulato e come si cattura transcript+tool-call (es. claude -p --output-format json e parsing degli eventi tool_use, oppure altro). Non è una decisione presa in questo giro: segnalata qui perché condiziona la forma finale di 'user_script_needed' in ogni scenario sopra."
+    },
+    {
+      "id": "OQ5",
+      "topic": "Granularità dell'eval-set",
+      "question": "agent-config produce due artefatti (master-profile.yaml, search-profile.yaml) dalla stessa intervista end-to-end. Li valutiamo con un unico eval-set (come abbozzato qui, uno scenario = un run end-to-end) o li spacchiamo in due eval-set separati per artefatto? Ho abbozzato con un unico set perché sono prodotti dalla stessa conversazione, ma è una scelta da confermare."
+    }
+  ]
+}
