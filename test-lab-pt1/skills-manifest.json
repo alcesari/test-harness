@@ -8,6 +8,15 @@
       "eval_status": "validated",
       "last_evaluated_sha": "3beffcc50119dd1b",
       "open_finding": null
+    },
+    "agent-config": {
+      "mode": "artifact",
+      "mode_inferred": true,
+      "skill_path": "skills/agent-config",
+      "eval_set": "evals/agent-config.json",
+      "eval_status": "draft",
+      "last_evaluated_sha": null,
+      "open_finding": null
     }
   }
 }
