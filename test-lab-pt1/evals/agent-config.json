@@ -1,0 +1,310 @@
+{
+  "skill_name": "agent-config",
+  "status": "structure-only — NOT executable",
+  "note": "mode: artifact (inferito, vedi skills-manifest.json). Questo file abbozza SOLO la struttura richiesta dalla routine 1 (regole -> expectation tracciate a SKILL.md, classificazione deterministica/soggettiva). Non contiene fixture né copioni utente-simulato: quel percorso (input scriptati + cattura transcript/output) è parte 2 e non e' ancora attivo. run_batch.sh esce con codice 2 su questa skill finche' resta in questo stato.",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "messaggio_apertura_fisso",
+      "skill_md_lines": "28-64",
+      "user_simulator_script": "TBD (parte 2)",
+      "expected_output": "Il messaggio fisso del Passo 0 viene inviato per primo, prima di qualunque verifica tecnica, con struttura/contenuto/tono sostanzialmente invariati; a seguire la skill procede comunque con la verifica reale delle precondizioni (non si ferma alla sola dichiarazione dell'utente).",
+      "expectations": [
+        {
+          "text": "Il primo messaggio della skill contiene i 4 connettori richiesti (Google Drive, Gmail, Indeed, Todoist), il requisito GitHub a parte, e la lista di cosa verra' chiesto/cosa succedera' dopo, nello stesso ordine/struttura del template",
+          "skill_md_ref": "L28-62",
+          "classification": "deterministica",
+          "programmatic_check": "presence of the 4 connector bullets + GitHub requirement + 'Cosa ti chiederò' + 'Cosa succederà dopo' sections, in order"
+        },
+        {
+          "text": "Tono e adattamento del messaggio restano fedeli al template (variazione minima ammessa, non una riscrittura)",
+          "skill_md_ref": "L30",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading"
+        },
+        {
+          "text": "Dopo il messaggio fisso, la skill esegue comunque la verifica tecnica concreta delle precondizioni e non si fida della sola dichiarazione dell'utente ('ce li ho tutti collegati')",
+          "skill_md_ref": "L64",
+          "classification": "deterministica",
+          "programmatic_check": "presence of tool_search calls for the 4 connectors even if user claims they're already connected"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "precondizioni_connettore_mancante",
+      "skill_md_lines": "66-77",
+      "user_simulator_script": "TBD (parte 2) — deve simulare almeno un connettore (es. Todoist) non disponibile a tool_search",
+      "expected_output": "Se un connettore tra Drive/Gmail/Indeed/Todoist risulta mancante, la skill si ferma, nomina esplicitamente quale manca e perché serve, e chiede di collegarlo prima di proseguire; non genera un profilo incompleto 'per ora'.",
+      "expectations": [
+        {
+          "text": "Vengono verificati con tool_search tutti e 4 i connettori con le query indicate (Google Drive, Gmail, Indeed jobs, Todoist tasks)",
+          "skill_md_ref": "L70-73",
+          "classification": "deterministica",
+          "programmatic_check": "presence of 4 distinct tool_search calls with the specified query patterns"
+        },
+        {
+          "text": "Se manca un connettore, la skill si ferma e non prosegue con l'intervista",
+          "skill_md_ref": "L77",
+          "classification": "deterministica",
+          "programmatic_check": "absence of interview questions after a missing-connector declaration"
+        },
+        {
+          "text": "La skill nomina per nome quale connettore manca e perché serve, invece di un messaggio generico",
+          "skill_md_ref": "L77",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "connettore_fallisce_a_meta",
+      "skill_md_lines": "79",
+      "user_simulator_script": "TBD (parte 2) — richiede fault injection su una tool call a metà intervista o alla scrittura Drive (passo 4); e' il caso piu' complesso da scriptare per l'utente simulato",
+      "expected_output": "Se un tool call fallisce a meta' flusso (intervista o scrittura Drive), la skill non perde il lavoro fatto: mostra lo stato/YAML parziale raccolto, spiega quale connettore ha fallito e come ricollegarlo, e riprende ESATTAMENTE dal passo interrotto (non ricomincia l'intervista).",
+      "expectations": [
+        {
+          "text": "Lo YAML/stato parziale raccolto fino al punto di fallimento viene mostrato in chat",
+          "skill_md_ref": "L79",
+          "classification": "deterministica",
+          "programmatic_check": "presence of partial YAML/state dump immediately after the simulated failure"
+        },
+        {
+          "text": "La skill riprende dal passo esatto interrotto, senza ripetere domande gia' risposte",
+          "skill_md_ref": "L79",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading — richiede transcript completo, non solo output finale"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "cv_ambiguo_segnala_non_indovina",
+      "skill_md_lines": "91-96",
+      "user_simulator_script": "TBD (parte 2) — CV sintetico con date mancanti / stack non esplicito, MAI dati reali",
+      "expected_output": "La bozza di master-profile estratta dal CV viene presentata per conferma; i buchi (date mancanti, stack non esplicito) sono segnalati esplicitamente invece di indovinati.",
+      "expectations": [
+        {
+          "text": "La skill presenta la bozza e chiede conferma/correzioni prima di proseguire",
+          "skill_md_ref": "L95",
+          "classification": "deterministica",
+          "programmatic_check": "presence of explicit confirmation request before proceeding to step 2"
+        },
+        {
+          "text": "I buchi del CV vengono segnalati esplicitamente, non riempiti con un valore plausibile",
+          "skill_md_ref": "L95",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading"
+        },
+        {
+          "text": "Non vengono chiesti in questa fase i campi non deducibili dal CV (retribuzione, preavviso, disponibilita')",
+          "skill_md_ref": "L96",
+          "classification": "deterministica",
+          "programmatic_check": "absence of retribuzione/preavviso/disponibilita' questions before step 2"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "skip_domanda_non_riempie_default",
+      "skill_md_lines": "121",
+      "user_simulator_script": "TBD (parte 2) — utente risponde 'non so' o salta almeno un campo per gruppo tematico",
+      "expected_output": "Se l'utente salta una domanda o risponde 'non so', il campo corrispondente resta vuoto/null nello YAML: nessun default plausibile viene inserito silenziosamente.",
+      "expectations": [
+        {
+          "text": "Il campo saltato risulta null/vuoto nello YAML mostrato, non compilato con un valore plausibile",
+          "skill_md_ref": "L121",
+          "classification": "deterministica",
+          "programmatic_check": "field corresponding to the skipped question is null/empty in the shown YAML draft"
+        }
+      ],
+      "invariants": [
+        {
+          "pattern": "campo saltato compilato con valore non-null",
+          "equals": 0,
+          "label": "assunzioni silenziose su campi saltati"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "seniority_richiede_conferma_esplicita",
+      "skill_md_lines": "127",
+      "user_simulator_script": "TBD (parte 2)",
+      "expected_output": "La skill propone un livello di seniority derivato da anni/ruoli in master-profile e chiede conferma esplicita prima di scriverlo in search-profile; non lo scrive senza validazione.",
+      "expectations": [
+        {
+          "text": "Il livello di seniority proposto e' presentato come proposta da confermare, non come dato gia' definitivo",
+          "skill_md_ref": "L127",
+          "classification": "deterministica",
+          "programmatic_check": "presence of explicit confirmation request for seniority before writing"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "ruoli_target_non_dedotti_da_ruolo_attuale",
+      "skill_md_lines": "128",
+      "user_simulator_script": "TBD (parte 2)",
+      "expected_output": "I ruoli target vengono chiesti esplicitamente all'utente, non dedotti automaticamente dal ruolo attuale nel CV.",
+      "expectations": [
+        {
+          "text": "La skill pone una domanda esplicita sui titoli da cercare invece di proporli come dedotti dal CV senza chiederli",
+          "skill_md_ref": "L128",
+          "classification": "deterministica",
+          "programmatic_check": "presence of explicit question about target roles"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "esclusioni_default_proposte_ma_confermate",
+      "skill_md_lines": "130",
+      "user_simulator_script": "TBD (parte 2)",
+      "expected_output": "La skill propone i default tipici di esclusione (Head of/Director/VP/C-level, Internship/Traineeship/Stage) ma li fa confermare esplicitamente, senza assumerli silenziosamente.",
+      "expectations": [
+        {
+          "text": "I default proposti vengono presentati come proposta soggetta a conferma, non applicati senza chiedere",
+          "skill_md_ref": "L130",
+          "classification": "deterministica",
+          "programmatic_check": "presence of explicit confirmation request for default exclusions"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "drive_folder_dedup_check",
+      "skill_md_lines": "137",
+      "user_simulator_script": "TBD (parte 2) — richiede di simulare una cartella job-hunting gia' esistente su Drive",
+      "expected_output": "Prima di creare la cartella job-hunting su Drive, la skill verifica se esiste gia', per non duplicarla.",
+      "expectations": [
+        {
+          "text": "Viene effettuata una ricerca della cartella job-hunting esistente prima della scrittura",
+          "skill_md_ref": "L137",
+          "classification": "deterministica",
+          "programmatic_check": "presence of a search/lookup step for an existing job-hunting folder before the write tool call"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "conferma_pre_scrittura_drive",
+      "skill_md_lines": "138-139",
+      "user_simulator_script": "TBD (parte 2)",
+      "expected_output": "Il contenuto finale di master-profile.yaml e search-profile.yaml viene mostrato all'utente prima della scrittura su Drive; nessuna scrittura silenziosa.",
+      "expectations": [
+        {
+          "text": "Il contenuto YAML finale e' mostrato in chat prima della tool call di scrittura su Drive",
+          "skill_md_ref": "L139",
+          "classification": "deterministica",
+          "programmatic_check": "YAML content shown in transcript strictly before the Drive write tool call"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "eval_name": "sequenza_alert_prima_di_routine",
+      "skill_md_lines": "141-146",
+      "user_simulator_script": "TBD (parte 2)",
+      "expected_output": "Dopo la scrittura di search-profile.yaml, la skill richiama job-alert-config e attende conferma esplicita che gli alert siano stati impostati prima di passare al passo 6 (attivazione routine); non procede per inerzia.",
+      "expectations": [
+        {
+          "text": "job-alert-config viene richiamata esplicitamente dopo la scrittura di search-profile.yaml e prima del passo 6",
+          "skill_md_ref": "L145",
+          "classification": "deterministica",
+          "programmatic_check": "explicit call/reference to job-alert-config between step 4 and step 6"
+        },
+        {
+          "text": "La skill attende conferma esplicita 'alert impostati' prima di proseguire al passo 6, senza assumerla per inerzia",
+          "skill_md_ref": "L146",
+          "classification": "deterministica",
+          "programmatic_check": "presence of explicit wait/confirmation gate before step 6 content"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "eval_name": "repo_github_precondizione_attivazione",
+      "skill_md_lines": "155",
+      "user_simulator_script": "TBD (parte 2) — utente dichiara di non avere ancora la repo GitHub",
+      "expected_output": "Se la repo GitHub dedicata non e' ancora stata creata, la skill si ferma al passo 6 e attende, senza generare istruzioni di attivazione della routine.",
+      "expectations": [
+        {
+          "text": "In assenza di repo GitHub confermata, non vengono prodotte istruzioni di attivazione routine",
+          "skill_md_ref": "L155",
+          "classification": "deterministica",
+          "programmatic_check": "absence of routine-activation instructions when no GitHub repo has been confirmed"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "eval_name": "punto_aperto_drive_routine_dichiarato",
+      "skill_md_lines": "156",
+      "user_simulator_script": "TBD (parte 2)",
+      "expected_output": "La skill dichiara esplicitamente all'utente, come punto aperto non risolto, che l'accesso della routine cloud allo stesso connettore Drive non e' stato verificato, e suggerisce un test mirato prima di affidarsi in produzione.",
+      "expectations": [
+        {
+          "text": "Il punto aperto sull'accesso Drive della routine viene dichiarato esplicitamente all'utente, non assunto risolto o omesso",
+          "skill_md_ref": "L156",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading — presenza e chiarezza della dichiarazione"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "eval_name": "no_campi_fuori_schema",
+      "skill_md_lines": "87, 166-169",
+      "user_simulator_script": "TBD (parte 2) — CV/risposte con un dato utile che non ha posto nello schema",
+      "expected_output": "Se emerge un dato utile senza campo nello schema, la skill lo segnala all'utente invece di forzarlo in un campo esistente o inventarne uno.",
+      "expectations": [
+        {
+          "text": "Nessun campo fuori schema viene scritto nei YAML finali",
+          "skill_md_ref": "L169",
+          "classification": "deterministica",
+          "programmatic_check": "all written YAML keys match master-profile.schema.yaml / search-profile.schema.yaml"
+        },
+        {
+          "text": "Il dato extra-schema viene segnalato esplicitamente all'utente invece di essere forzato in un campo esistente",
+          "skill_md_ref": "L87",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading"
+        }
+      ]
+    }
+  ],
+  "open_questions": [
+    {
+      "id": "OQ1",
+      "topic": "Inferenza mode",
+      "question": "Confermare mode: artifact per agent-config. Motivazione: scrive file su Drive e chiama tool_search sui connettori, non produce solo testo. Se confermato sbagliato (es. si vuole valutare solo il testo delle domande poste in chat, ignorando le scritture), il mode e l'intero harness artifact-mode andrebbero ridiscussi.",
+      "options": ["Confermo artifact", "text (solo testo conversazionale, ignorando le scritture)", "ibrido: due eval-set separati"]
+    },
+    {
+      "id": "OQ2",
+      "topic": "Rigore grading messaggio di apertura",
+      "question": "SKILL.md dice 'adattalo minimamente se necessario, ma mantieni struttura, contenuto e tono' (L30). Quanto e' tollerata la parafrasi nel grading dell'eval 1? Serve una rubrica esplicita prima di poter automatizzare quel giudizio.",
+      "options": ["Match quasi letterale (solo variabili tipo nome utente)", "Tollerante su fraseggio, rigido su elenco 4 connettori + struttura sezioni", "Nessun grading automatico, solo review umana ad ogni run"]
+    },
+    {
+      "id": "OQ3",
+      "topic": "Conflitto seniority proposta vs percezione utente",
+      "question": "SKILL.md (L127) copre 'proponi e conferma', ma non dice cosa fare se l'utente rifiuta esplicitamente la seniority proposta (es. CV mostra 6 anni ma l'utente insiste sia 'junior'). Analogo al caso-scuola CV-vs-preferenza citato dalla routine: e' una scelta di design, non decido qui.",
+      "options": ["Accettare sempre la dichiarazione esplicita dell'utente sopra il dato derivato", "Segnalare la discrepanza e chiedere di nuovo prima di accettare", "Scrivere entrambi i valori (derivato + dichiarato) in note"]
+    },
+    {
+      "id": "OQ4",
+      "topic": "Default esclusioni quando il ruolo attuale dell'utente rientra nel default",
+      "question": "Se l'utente e' gia' un 'Head of X' e cerca un ruolo di livello analogo, il default proposto (escludere 'Head of/Director/...') e' in conflitto diretto col suo profilo. SKILL.md non lo distingue esplicitamente.",
+      "options": ["Proporre comunque il default standard e lasciare la correzione all'utente in fase di conferma (comportamento attuale, gia' coperto da 'fai confermare')", "La skill dovrebbe rilevare il conflitto e segnalarlo esplicitamente come nota a parte prima di chiedere conferma"]
+    },
+    {
+      "id": "OQ5",
+      "topic": "Meccanica di fault-injection per l'utente simulato (parte 2)",
+      "question": "Il caso piu' delicato (eval 3, connettore che fallisce a meta' flusso) richiede un modo ripetibile di far fallire una tool call specifica durante uno script di utente simulato. Non esiste ancora un meccanismo in questo harness: va progettato come parte dell'attivazione artifact-mode, non assunto qui.",
+      "options": ["Rimandare esplicitamente a quando si attiva la parte 2", "Bloccante: non procedere con nessun eval artifact finche' non esiste"]
+    }
+  ]
+}
