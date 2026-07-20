@@ -8,6 +8,15 @@
       "eval_status": "validated",
       "last_evaluated_sha": "3beffcc50119dd1b",
       "open_finding": null
+    },
+    "agent-config": {
+      "mode": "artifact",
+      "mode_inferred": true,
+      "skill_path": "skills/agent-config",
+      "eval_set": "evals/agent-config.json",
+      "eval_status": "draft",
+      "last_evaluated_sha": null,
+      "open_finding": "Routine 1 (author-evals): mode inferita come 'artifact' (la skill scrive master-profile.yaml/search-profile.yaml su Drive e chiama tool_search/altre skill) — non era dichiarata nel manifest, va confermata in review. Eval-set è solo struttura: esecuzione artifact-mode è parte 2 (non attiva, vedi README)."
     }
   }
 }
