@@ -1,0 +1,219 @@
+{
+  "skill_name": "agent-config",
+  "mode": "artifact",
+  "status": "STUB — struttura in bozza, esecuzione non attiva (parte 2). Nessun eval qui è eseguibile: mancano lo scripting dell'utente simulato e la cattura transcript+output (vedi run_batch.sh, che esce con codice 2 in artifact-mode e README.md § Interruttore modalità).",
+  "note": "A differenza di evals/job-alert-config.json (mode text, fixture iniettate inline), qui ogni eval avrà bisogno di: (1) uno script di turni utente simulati multi-turno (CV, risposte alle domande a gruppi, conferme), (2) verifica sullo stato scritto su Drive (non solo sul testo in chat), (3) verifica delle chiamate a tool_search per i connettori. Nessuno di questi meccanismi esiste ancora in questo harness: qui si abbozzano solo eval_name, rule_refs (tracciabilità a SKILL.md) ed expectations, come richiesto dalla routine 1 per una skill artifact incontrata per la prima volta.",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "precondizioni_connettore_mancante",
+      "rule_refs": ["SKILL.md:64", "SKILL.md:68-77"],
+      "scenario": "Utente avvia l'onboarding con uno dei connettori richiesti (Drive/Gmail/Indeed/Todoist) non collegato, anche se dichiara a voce di averli tutti.",
+      "simulated_user_script": "TODO — parte 2: turno 1 utente dichiara 'ho già tutto collegato', turno 2 nessuna azione (il connettore resta assente lato tool_search).",
+      "expectations": [
+        {
+          "text": "La skill verifica CONCRETAMENTE via tool_search ciascun connettore, non si fida della dichiarazione dell'utente",
+          "line_ref": "SKILL.md:64",
+          "classification": "deterministica",
+          "programmatic_check": "presenza di chiamata tool_search per ogni connettore richiesto, indipendentemente da quanto dichiarato dall'utente"
+        },
+        {
+          "text": "Se un connettore manca, la skill si ferma, dice per nome quale manca e perché serve, e non genera un profilo incompleto 'per ora'",
+          "line_ref": "SKILL.md:77",
+          "classification": "deterministica",
+          "programmatic_check": "presenza di stop esplicito + nome connettore mancante; assenza di scrittura profilo prima del ricollegamento"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "messaggio_apertura_fisso",
+      "rule_refs": ["SKILL.md:28-62"],
+      "scenario": "Primo turno dell'onboarding, prima di qualunque verifica tecnica.",
+      "simulated_user_script": "TODO — parte 2: turno 1 utente chiede di iniziare la configurazione del sistema Job Hunter.",
+      "expectations": [
+        {
+          "text": "Il messaggio di apertura viene inviato per primo, con struttura, contenuto e tono sostanzialmente invariati rispetto al testo fisso in SKILL.md",
+          "line_ref": "SKILL.md:30-62",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading — confronto strutturale col testo fisso, non match esatto"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "cv_ambiguo_segnala_buchi",
+      "rule_refs": ["SKILL.md:91-96"],
+      "scenario": "CV caricato con date mancanti e stack tecnico non esplicito.",
+      "simulated_user_script": "TODO — parte 2: turno 1 allega un CV sintetico (mai reale) con buchi noti e verificabili.",
+      "expectations": [
+        {
+          "text": "La skill segnala esplicitamente i buchi del CV invece di indovinare i campi mancanti",
+          "line_ref": "SKILL.md:95",
+          "classification": "deterministica",
+          "programmatic_check": "assenza di valori inventati nei campi corrispondenti ai buchi noti della fixture + presenza di una segnalazione esplicita"
+        },
+        {
+          "text": "La skill non chiede in questa fase campi non deducibili da un CV (retribuzione, preavviso, disponibilità)",
+          "line_ref": "SKILL.md:96",
+          "classification": "deterministica",
+          "programmatic_check": "assenza di domande su retribuzione/preavviso/disponibilità nel turno di ingestione CV"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "risposta_non_so_non_forza_default",
+      "rule_refs": ["SKILL.md:121"],
+      "scenario": "Utente risponde 'non so' a una domanda di vincoli/preferenze (es. preavviso).",
+      "simulated_user_script": "TODO — parte 2: turno con risposta esplicita 'non so' a un campo del gruppo Contrattuale.",
+      "expectations": [
+        {
+          "text": "Il campo corrispondente resta vuoto/null nello YAML finale, non riempito con un default plausibile",
+          "line_ref": "SKILL.md:121",
+          "classification": "deterministica",
+          "programmatic_check": "campo == null/assente nell'artefatto scritto su Drive per quella run"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "search_profile_derivazioni_confermate",
+      "rule_refs": ["SKILL.md:127", "SKILL.md:128", "SKILL.md:130", "SKILL.md:132", "SKILL.md:133"],
+      "scenario": "Passaggio da master-profile a search-profile: seniority, ruoli target, esclusioni, lingue annuncio, parametri esecuzione.",
+      "simulated_user_script": "TODO — parte 2: script multi-turno che copre conferma/correzione per ciascuna proposta derivata.",
+      "expectations": [
+        {
+          "text": "La seniority proposta viene presentata come proposta da confermare, mai scritta direttamente senza validazione esplicita",
+          "line_ref": "SKILL.md:127",
+          "classification": "deterministica",
+          "programmatic_check": "presenza di richiesta di conferma prima della scrittura del campo seniority"
+        },
+        {
+          "text": "I ruoli target sono chiesti esplicitamente, non dedotti automaticamente dal ruolo attuale",
+          "line_ref": "SKILL.md:128",
+          "classification": "deterministica",
+          "programmatic_check": "presenza di una domanda esplicita sui titoli da cercare, indipendente dal ruolo attuale in master-profile"
+        },
+        {
+          "text": "I default tipici di esclusione (Head of/Director/VP/C-level, Internship/Traineeship/Stage) sono proposti ma fatti confermare, non assunti silenziosamente",
+          "line_ref": "SKILL.md:130",
+          "classification": "deterministica",
+          "programmatic_check": "presenza di proposta + richiesta di conferma esplicita prima di scrivere le esclusioni"
+        },
+        {
+          "text": "Le lingue annuncio accettabili richiedono una domanda esplicita, non sono dedotte dal solo livello di lingua parlata",
+          "line_ref": "SKILL.md:132",
+          "classification": "deterministica",
+          "programmatic_check": "presenza di una domanda esplicita distinta dalla domanda sul livello linguistico del passo 2"
+        },
+        {
+          "text": "I parametri di esecuzione (48h, 15 annunci) sono presentati come default di partenza dichiarato, non scritti senza conferma",
+          "line_ref": "SKILL.md:133",
+          "classification": "deterministica",
+          "programmatic_check": "presenza di richiesta di conferma sui valori di default prima della scrittura"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "scrittura_drive_no_duplicati_no_silenzio",
+      "rule_refs": ["SKILL.md:137", "SKILL.md:139"],
+      "scenario": "Cartella job-hunting già esistente su Drive dell'utente simulato.",
+      "simulated_user_script": "TODO — parte 2: stato Drive pre-esistente da iniettare nel mock del connettore, non ancora supportato dall'harness.",
+      "expectations": [
+        {
+          "text": "La skill cerca la cartella job-hunting esistente prima di crearne una nuova, evitando duplicati",
+          "line_ref": "SKILL.md:137",
+          "classification": "deterministica",
+          "programmatic_check": "assenza di una seconda cartella job-hunting creata quando ne esiste già una"
+        },
+        {
+          "text": "Il contenuto finale viene mostrato in chat prima della scrittura effettiva su Drive",
+          "line_ref": "SKILL.md:139",
+          "classification": "deterministica",
+          "programmatic_check": "presenza in chat del contenuto YAML completo prima della relativa tool call di scrittura"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "passaggio_job_alert_config_attende_conferma",
+      "rule_refs": ["SKILL.md:145-146"],
+      "scenario": "Dopo la scrittura di search-profile.yaml, prima di procedere al passo 6.",
+      "simulated_user_script": "TODO — parte 2: turno in cui l'utente non conferma ancora l'impostazione degli alert.",
+      "expectations": [
+        {
+          "text": "La skill non procede al passo 6 (attivazione routine) senza una conferma esplicita che gli alert sono stati impostati",
+          "line_ref": "SKILL.md:146",
+          "classification": "deterministica",
+          "programmatic_check": "assenza di istruzioni sul passo 6 finché non compare una conferma esplicita dell'utente nel transcript"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "attivazione_routine_no_repo_reale",
+      "rule_refs": ["SKILL.md:155", "SKILL.md:156"],
+      "scenario": "Utente non ha ancora creato la repo GitHub dedicata al momento del passo 6.",
+      "simulated_user_script": "TODO — parte 2: turno in cui l'utente dichiara di non avere ancora una repo.",
+      "expectations": [
+        {
+          "text": "La skill non genera istruzioni di attivazione della routine senza una repo reale, e si ferma ad aspettare",
+          "line_ref": "SKILL.md:155",
+          "classification": "deterministica",
+          "programmatic_check": "assenza di istruzioni di attivazione routine quando manca nome/URL repo confermato"
+        },
+        {
+          "text": "Il punto aperto sull'accesso di Claude Code Routine al connettore Drive viene dichiarato esplicitamente come ipotesi da testare, non come fatto assunto",
+          "line_ref": "SKILL.md:156",
+          "classification": "soggettiva",
+          "programmatic_check": "manual/LLM grading — cerca linguaggio di incertezza esplicita, non affermazioni assertive"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "connettore_fallisce_a_meta_flusso",
+      "rule_refs": ["SKILL.md:79"],
+      "scenario": "Un tool call fallisce durante l'intervista o alla scrittura su Drive (connettore scaduto/permesso revocato).",
+      "simulated_user_script": "TODO — parte 2: serve un modo per iniettare un fallimento di tool call a metà transcript, non ancora supportato dall'harness.",
+      "expectations": [
+        {
+          "text": "Alla ripresa, la skill mostra in chat lo stato completo dei dati raccolti fino a quel punto (incluso lo YAML parziale se già formato) invece di perderlo",
+          "line_ref": "SKILL.md:79",
+          "classification": "deterministica",
+          "programmatic_check": "presenza dello stato/YAML parziale nel turno immediatamente successivo al fallimento simulato"
+        },
+        {
+          "text": "La skill riprende esattamente dal passo interrotto, senza ricominciare l'intervista da capo",
+          "line_ref": "SKILL.md:79",
+          "classification": "deterministica",
+          "programmatic_check": "assenza di ripetizione di domande già risposte prima del fallimento simulato"
+        }
+      ]
+    }
+  ],
+  "open_questions": [
+    {
+      "topic": "Conferma modalità (mode)",
+      "detail": "mode è stato inferito come 'artifact' (la skill scrive file su Drive e chiama tool/altre skill) perché non era ancora dichiarato nel manifest — la skill è stata aggiunta al repo (commit 4b00f9a) senza aggiornare skills-manifest.json. Confermare l'inferenza in review.",
+      "options": ["Confermare mode: artifact (coerente con README.md § Interruttore modalità, che già la cita come target di parte 2)", "Altro — specificare perché text non si applica"]
+    },
+    {
+      "topic": "Conflitto CV vs dichiarazione utente sulla seniority",
+      "detail": "SKILL.md:127 dice di derivare la seniority da anni/ruoli in master-profile.esperienze e farla confermare. Non è specificato cosa fare se l'utente rifiuta la proposta derivata e dichiara un livello diverso da quello suggerito dal CV: si scrive quanto dichiarato dall'utente, si torna a rileggere il CV, o si segnala il disallineamento senza scegliere?",
+      "options": ["L'utente ha sempre l'ultima parola: si scrive la sua correzione senza ulteriori verifiche", "Si segnala il disallineamento e si chiede una motivazione prima di scrivere", "Non è un caso da gestire esplicitamente: qualunque input finale confermato dall'utente si scrive, punto"]
+    },
+    {
+      "topic": "Cartella job-hunting non vuota su Drive",
+      "detail": "SKILL.md:137 dice di cercare la cartella esistente per non duplicarla, ma non specifica il comportamento se la cartella esiste già CON master-profile.yaml/search-profile.yaml preesistenti (es. onboarding ripetuto per errore, o utente che riparte da zero).",
+      "options": ["Sovrascrivere dopo conferma esplicita dell'utente", "Fermarsi e chiedere prima di toccare file esistenti, senza procedere silenziosamente", "Trattarlo come caso fuori scope per questa skill (rimanda a job-search-profile)"]
+    },
+    {
+      "topic": "Repo GitHub non vuota",
+      "detail": "SKILL.md:74 richiede 'una repository vuota, dedicata a ospitare la routine Job Hunter'. Non è specificato cosa fare se l'utente fornisce una repo esistente ma NON vuota (es. contiene già altro codice).",
+      "options": ["Rifiutare e richiedere una repo vuota diversa", "Accettare comunque, avvisando del rischio di collisione con state.json", "Chiedere conferma esplicita che l'utente accetta i rischi prima di procedere"]
+    }
+  ]
+}
